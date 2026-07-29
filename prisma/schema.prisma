@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id               String            @id @default(uuid())
+  name             String
+  email            String            @unique
+  password         String
+  role             String            @default("CUSTOMER") // CUSTOMER | ADMIN
+  phone            String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  loanApplications LoanApplication[]
+  loans            Loan[]
+  transactions     Transaction[]
+  appointments     Appointment[]
+}
+
+model LoanApplication {
+  id                   String   @id @default(uuid())
+  userId               String?
+  applicantName        String
+  email                String
+  phone                String
+  ssnLast4             String   // Masked / PII protected (last 4 digits only)
+  annualIncomeCents    Int      // Currency stored safely in cents
+  employmentStatus     String   // EMPLOYED | SELF_EMPLOYED | RETIRED | OTHER
+  requestedAmountCents Int      // Currency stored safely in cents
+  termMonths           Int      // 12 | 18 | 24
+  paymentFrequency     String   @default("MONTHLY") // WEEKLY | BIWEEKLY | MONTHLY
+  repairDetails        String?
+  status               String   @default("PENDING") // PENDING | APPROVED | DENIED
+  decisionNotes        String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  user                 User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  loan                 Loan?
+}
+
+model Loan {
+  id                    String            @id @default(uuid())
+  applicationId         String            @unique
+  userId                String
+  amountCents           Int               // Currency stored safely in cents
+  annualInterestRate    Float             // e.g. 14.99 (%)
+  termMonths            Int               // 12 | 18 | 24
+  paymentFrequency      String            @default("MONTHLY") // WEEKLY | BIWEEKLY | MONTHLY
+  periodicPaymentCents  Int               // Expected amount per payment period in cents
+  totalRepaymentCents   Int               // Total amount to be repaid in cents
+  remainingBalanceCents Int               // Current remaining balance in cents
+  status                String            @default("ACTIVE") // ACTIVE | PAID_OFF | DEFAULTED
+  startDate             DateTime          @default(now())
+  nextDueDate           DateTime
+
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  user                  User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application           LoanApplication   @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  paymentSchedules      PaymentSchedule[]
+  transactions          Transaction[]
+}
+
+model PaymentSchedule {
+  id                    String        @id @default(uuid())
+  loanId                String
+  paymentNumber         Int
+  dueDate               DateTime
+  expectedAmountCents   Int           // Total payment expected for this period in cents
+  principalCents        Int           // Principal portion in cents
+  interestCents         Int           // Interest portion in cents
+  remainingBalanceCents Int           // Balance remaining after this payment in cents
+  status                String        @default("PENDING") // PENDING | PAID | OVERDUE
+  paidAt                DateTime?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  loan                  Loan          @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  transactions          Transaction[]
+}
+
+model Transaction {
+  id                   String           @id @default(uuid())
+  loanId               String
+  userId               String
+  scheduleId           String?
+  amountCents          Int              // Base payment amount in cents
+  paymentMethod        String           // ACH | CREDIT_CARD | APPLE_PAY | VENMO
+  isAch                Boolean          @default(true)
+  surchargeAmountCents Int              @default(0) // 3% fee for non-ACH methods in cents
+  totalPaidCents       Int              // Total paid including surcharge in cents
+  status               String           @default("COMPLETED") // COMPLETED | PENDING | FAILED
+  transactionRef       String           @unique
+  createdAt            DateTime         @default(now())
+
+  loan                 Loan             @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  user                 User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schedule             PaymentSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+}
+
+model Appointment {
+  id            String   @id @default(uuid())
+  userId        String?
+  customerName  String
+  email         String
+  phone         String
+  shopLocation  String
+  serviceType   String   // DIAGNOSTIC | FLUID_CHANGE | REBUILD | CLUTCH | OTHER
+  preferredDate String
+  preferredTime String
+  status        String   @default("SCHEDULED") // SCHEDULED | COMPLETED | CANCELLED
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
