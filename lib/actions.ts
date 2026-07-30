@@ -229,7 +229,7 @@ export async function updateLoanApplicationStatus(input: {
       }
 
       const rate = validated.interestRate || 14.99;
-      const freq = validated.frequency || application.paymentFrequency || "monthly";
+      const freq = (validated.frequency || application.paymentFrequency || "monthly") as PaymentFrequencyInput;
       const principalDollars = application.requestedAmountCents / 100;
 
       await generateLoanAndSchedules({
@@ -393,5 +393,16 @@ export async function createAppointment(formData: Record<string, any>) {
   } catch (err: any) {
     console.error("Appointment creation error:", err);
     return { success: false, error: err.message || "Failed to schedule appointment" };
+  }
+}
+
+export async function demoLogin(email: string) {
+  try {
+    if (process.env.NODE_ENV === "production") return { success: false, error: "Demo login is disabled in production" };
+    const user = await prisma.user.findUnique({ where: { email } });
+    if (!user) return { success: false, error: "User not found" };
+    return { success: true, message: "Logged in successfully", role: user.role };
+  } catch (error) {
+    return { success: false, error: "Login failed" };
   }
 }

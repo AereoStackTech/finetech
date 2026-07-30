@@ -29,9 +29,9 @@ function ApplyWizardContent() {
   const [loading, setLoading] = useState<boolean>(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [decision, setDecision] = useState<{
-    status: string;
-    message: string;
-    applicationId: string;
+    status: string | undefined;
+    message: string | undefined;
+    applicationId: string | undefined;
   } | null>(null);
 
   const [formData, setFormData] = useState({

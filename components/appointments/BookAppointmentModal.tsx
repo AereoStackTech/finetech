@@ -38,7 +38,7 @@ export function BookAppointmentModal({
     setLoading(false);
 
     if (res.success) {
-      setSuccessMsg(res.message);
+      setSuccessMsg(res.message || null);
     } else {
       setErrorMsg(res.error || "Failed to schedule appointment");
     }
