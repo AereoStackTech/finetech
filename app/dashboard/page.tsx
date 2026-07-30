@@ -12,7 +12,7 @@ export default async function CustomerDashboardPage() {
       loans: {
         include: {
           application: true,
-          payments: {
+          transactions: {
             orderBy: { createdAt: "desc" },
           },
         },

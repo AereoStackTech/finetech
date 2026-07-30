@@ -64,7 +64,7 @@ export function AdminDashboardClient({
     setLoading(false);
 
     if (res.success) {
-      setMsg(res.message);
+      setMsg(res.message || null);
       const updatedApps = applications.map((a) =>
         a.id === selectedApp.id ? { ...a, status, decisionNotes } : a
       );

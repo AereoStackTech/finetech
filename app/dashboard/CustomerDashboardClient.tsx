@@ -23,7 +23,7 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
   const activeLoan = user?.loans?.[0];
 
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
-  const [paymentAmount, setPaymentAmount] = useState<number>(activeLoan?.periodicPayment || 98.42);
+  const [paymentAmount, setPaymentAmount] = useState<number>(activeLoan?.periodicPaymentCents ? (activeLoan.periodicPaymentCents / 100) : 98.42);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("ACH");
   const [loading, setLoading] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState<string | null>(null);
@@ -52,15 +52,15 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
     );
   }
 
-  const paidTotal = activeLoan.totalRepayment - activeLoan.remainingBalance;
-  const progressPercent = Math.min(100, Math.round((paidTotal / activeLoan.totalRepayment) * 100));
+  const paidTotal = activeLoan.totalRepaymentCents / 100 - activeLoan.remainingBalanceCents / 100;
+  const progressPercent = Math.min(100, Math.round(((paidTotal / (activeLoan.totalRepaymentCents / 100))) * 100));
 
   // Amortization schedule preview
   const loanCalc = calculateLoan({
-    amount: activeLoan.amount,
+    amount: activeLoan.amountCents / 100,
     termMonths: activeLoan.termMonths,
-    frequency: activeLoan.frequency,
-    annualInterestRate: activeLoan.interestRate,
+    frequency: activeLoan.paymentFrequency,
+    annualInterestRate: activeLoan.annualInterestRate,
   });
 
   async function handlePaymentSubmit(e: React.FormEvent) {
@@ -79,16 +79,16 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
     setLoading(false);
 
     if (res.success) {
-      setPaymentSuccess(res.message);
+      setPaymentSuccess(res.message || null);
       // Update local state balance
-      activeLoan.remainingBalance = res.remainingBalance;
-      activeLoan.payments.unshift({
+      activeLoan.remainingBalanceCents = (res.remainingBalanceDollars || 0) * 100;
+      activeLoan.transactions.unshift({
         id: res.transactionRef,
-        amount: res.baseAmount,
+        amountCents: Math.round(Number(paymentAmount) * 100),
         paymentMethod,
         isAch: paymentMethod === "ACH",
-        surchargeAmount: res.surchargeAmount,
-        totalPaid: res.totalPaid,
+        surchargeAmountCents: (res.totalPaidDollars || 0) ? (paymentMethod === "ACH" ? 0 : Math.round(Number(paymentAmount) * 0.03 * 100) / 100) * 100 : 0,
+        totalPaidCents: (res.totalPaidDollars || 0) * 100,
         status: "COMPLETED",
         transactionRef: res.transactionRef,
         createdAt: new Date().toISOString(),
@@ -115,7 +115,7 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
 
         <button
           onClick={() => {
-            setPaymentAmount(activeLoan.periodicPayment);
+            setPaymentAmount(activeLoan.periodicPaymentCents ? (activeLoan.periodicPaymentCents / 100) : 98.42);
             setIsPaymentModalOpen(true);
           }}
           className="py-3 px-6 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold rounded-xl text-sm transition-all shadow-emerald flex items-center justify-center gap-2"
@@ -135,8 +135,8 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
               <DollarSign className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-white">${activeLoan.remainingBalance.toFixed(2)}</div>
-          <p className="text-xs text-slate-400 mt-2">Original Loan: ${activeLoan.amount.toLocaleString()}</p>
+          <div className="text-3xl font-extrabold text-white">${(activeLoan.remainingBalanceCents / 100).toFixed(2)}</div>
+          <p className="text-xs text-slate-400 mt-2">Original Loan: ${(activeLoan.amountCents / 100).toLocaleString()}</p>
         </div>
 
         {/* Card 2: Next Payment Due */}
@@ -147,9 +147,9 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
               <Calendar className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-emerald-400">${activeLoan.periodicPayment.toFixed(2)}</div>
+          <div className="text-3xl font-extrabold text-emerald-400">${(activeLoan.periodicPaymentCents ? (activeLoan.periodicPaymentCents / 100) : 98.42).toFixed(2)}</div>
           <p className="text-xs text-slate-400 mt-2">
-            Due on {new Date(activeLoan.nextDueDate).toLocaleDateString()} ({activeLoan.frequency.toLowerCase()})
+            Due on {new Date(activeLoan.nextDueDate).toLocaleDateString()} ({activeLoan.paymentFrequency.toLowerCase()})
           </p>
         </div>
 
@@ -161,7 +161,7 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
               <TrendingDown className="w-5 h-5" />
             </div>
           </div>
-          <div className="text-3xl font-extrabold text-white">{activeLoan.interestRate}% APR</div>
+          <div className="text-3xl font-extrabold text-white">{activeLoan.annualInterestRate}% APR</div>
           <p className="text-xs text-slate-400 mt-2">{activeLoan.termMonths} Months Installment Loan</p>
         </div>
 
@@ -183,7 +183,7 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
         <div className="flex justify-between text-xs font-semibold text-slate-300">
           <span>Loan Payoff Progress ({progressPercent}% Paid)</span>
           <span>
-            ${paidTotal.toFixed(2)} / ${activeLoan.totalRepayment.toFixed(2)}
+            ${paidTotal.toFixed(2)} / ${(activeLoan.totalRepaymentCents / 100).toFixed(2)}
           </span>
         </div>
         <div className="w-full bg-slate-900 rounded-full h-3.5 overflow-hidden border border-slate-800">
@@ -203,7 +203,7 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
               <History className="w-5 h-5 text-emerald-400" />
               Payment Transaction History
             </h3>
-            <span className="text-xs text-slate-400">{activeLoan.payments.length} Transactions</span>
+            <span className="text-xs text-slate-400">{activeLoan.transactions.length} Transactions</span>
           </div>
 
           <div className="overflow-x-auto">
@@ -220,7 +220,7 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                {activeLoan.payments.map((p: any) => (
+                {activeLoan.transactions.map((p: any) => (
                   <tr key={p.id} className="hover:bg-slate-900/40">
                     <td className="py-3 px-4">{new Date(p.createdAt).toLocaleDateString()}</td>
                     <td className="py-3 px-4 font-mono text-slate-400">{p.transactionRef}</td>
@@ -333,7 +333,7 @@ export function CustomerDashboardClient({ initialUser }: { initialUser: any }) {
                     type="number"
                     step="0.01"
                     min={1}
-                    max={activeLoan.remainingBalance}
+                    max={activeLoan.remainingBalanceCents / 100}
                     value={paymentAmount}
                     onChange={(e) => setPaymentAmount(Number(e.target.value))}
                     className="w-full bg-slate-900 border border-slate-700 rounded-lg px-4 py-2.5 text-sm font-bold text-emerald-400 focus:outline-none focus:border-emerald-500"
